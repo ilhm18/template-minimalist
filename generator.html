@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generator Link Tamu — Undangan Digital Minimalist</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="container generator-page">
+    <div class="section-header">
+      <span class="eyebrow">Utilitas Undangan</span>
+      <h1 class="section-heading">Generator Link &amp; Pesan Tamu</h1>
+      <p class="section-lead">
+        Buat tautan undangan personal (<code>?to=Nama+Tamu</code>) sekaligus teks pesan WhatsApp yang rapi dalam sekali klik.
+      </p>
+    </div>
+
+    <div class="card-panel generator-card">
+      <div class="form-group">
+        <label for="base-url" class="form-label">URL Undangan Anda</label>
+        <input id="base-url" type="url" class="form-control" placeholder="https://domainanda.com/index.html" />
+      </div>
+
+      <div class="form-group">
+        <label for="guest-lines" class="form-label">Daftar Nama Tamu (Satu nama per baris)</label>
+        <textarea id="guest-lines" class="form-control" rows="5" placeholder="Bapak Budi Santoso &amp; Keluarga&#10;Nadia Kusuma&#10;Dimas &amp; Tari"></textarea>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+        <button id="generate-btn" type="button" class="btn btn-primary">Buat Daftar Link</button>
+        <a href="index.html" class="btn btn-outline">Lihat Undangan</a>
+      </div>
+
+      <div id="generated-list" class="generated-list" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const cfg = window.INVITATION_CONFIG || {};
+      const brideShort = (cfg.couple && cfg.couple.bride && cfg.couple.bride.shortName) || "Alya";
+      const groomShort = (cfg.couple && cfg.couple.groom && cfg.couple.groom.shortName) || "Raka";
+      const displayDate = cfg.displayDate || "Sabtu, 20 Desember 2026";
+
+      const baseUrlInput = document.getElementById("base-url");
+      const guestLinesInput = document.getElementById("guest-lines");
+      const generateBtn = document.getElementById("generate-btn");
+      const listEl = document.getElementById("generated-list");
+      const toastEl = document.getElementById("toast");
+
+      const currentBase = window.location.href.replace(/generator\.html.*$/, "index.html");
+      baseUrlInput.value = currentBase;
+
+      let toastTimer;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("is-visible"), 2200);
+      }
+
+      async function copyText(text, label) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(label + " berhasil disalin");
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          document.body.removeChild(area);
+          showToast(label + " berhasil disalin");
+        }
+      }
+
+      function buildWaMessage(guestName, inviteUrl) {
+        return [
+          "Kepada Yth.",
+          guestName,
+          "",
+          "Tanpa mengurangi rasa hormat, perkenankan kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan kami:",
+          "",
+          brideShort + " & " + groomShort,
+          displayDate,
+          "",
+          "Informasi lengkap & konfirmasi kehadiran:",
+          inviteUrl,
+          "",
+          "Merupakan suatu kehormatan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu."
+        ].join("\n");
+      }
+
+      function renderLinks() {
+        const baseUrl = (baseUrlInput.value || currentBase).trim();
+        const names = guestLinesInput.value
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+
+        listEl.innerHTML = "";
+        if (names.length === 0) {
+          showToast("Masukkan minimal satu nama tamu");
+          return;
+        }
+
+        names.forEach((guest) => {
+          const sep = baseUrl.includes("?") ? "&" : "?";
+          const inviteUrl = baseUrl + sep + "to=" + encodeURIComponent(guest);
+          const message = buildWaMessage(guest, inviteUrl);
+
+          const item = document.createElement("div");
+          item.className = "generated-item";
+
+          const top = document.createElement("div");
+          top.className = "generated-top";
+
+          const title = document.createElement("strong");
+          title.textContent = guest;
+
+          const urlEl = document.createElement("div");
+          urlEl.className = "generated-url";
+          urlEl.textContent = inviteUrl;
+
+          const actions = document.createElement("div");
+          actions.className = "generated-actions";
+
+          const copyUrlBtn = document.createElement("button");
+          copyUrlBtn.type = "button";
+          copyUrlBtn.className = "btn btn-outline btn-sm";
+          copyUrlBtn.textContent = "Salin Link";
+          copyUrlBtn.addEventListener("click", () => copyText(inviteUrl, "Link"));
+
+          const copyMsgBtn = document.createElement("button");
+          copyMsgBtn.type = "button";
+          copyMsgBtn.className = "btn btn-outline btn-sm";
+          copyMsgBtn.textContent = "Salin Pesan WA";
+          copyMsgBtn.addEventListener("click", () => copyText(message, "Pesan WhatsApp"));
+
+          const waLink = document.createElement("a");
+          waLink.className = "btn btn-primary btn-sm";
+          waLink.href = "https://wa.me/?text=" + encodeURIComponent(message);
+          waLink.target = "_blank";
+          waLink.rel = "noopener noreferrer";
+          waLink.textContent = "Kirim WhatsApp";
+
+          top.appendChild(title);
+          actions.appendChild(copyUrlBtn);
+          actions.appendChild(copyMsgBtn);
+          actions.appendChild(waLink);
+
+          item.appendChild(top);
+          item.appendChild(urlEl);
+          item.appendChild(actions);
+          listEl.appendChild(item);
+        });
+      }
+
+      generateBtn.addEventListener("click", renderLinks);
+    });
+  </script>
+</body>
+</html>
